@@ -1,0 +1,41 @@
+# Linters using the locally installed tools (see local_tool.bzl).
+# Not hermetic: tool versions depend on the machine. Each binary is a test
+# input, though, so a different version makes the test rerun.
+
+# Python: ruff
+sh_test(
+    name = "ruff",
+    srcs = ["lint_test.sh"],
+    args = [
+        "$(rootpath @local_ruff//:ruff)",
+        "check",
+        "--no-cache",
+        "--config",
+        ".ruff.toml",
+        "test.py",
+    ],
+    data = [
+        ".ruff.toml",
+        "test.py",
+        "@local_ruff//:ruff",
+    ],
+)
+
+# Markdown: rumdl
+MARKDOWN_FILES = glob(["**/*.md"])
+
+sh_test(
+    name = "rumdl",
+    srcs = ["lint_test.sh"],
+    args = [
+        "$(rootpath @local_rumdl//:rumdl)",
+        "check",
+        "--no-cache",
+        "--config",
+        ".rumdl.toml",
+    ] + MARKDOWN_FILES,
+    data = [
+        ".rumdl.toml",
+        "@local_rumdl//:rumdl",
+    ] + MARKDOWN_FILES,
+)

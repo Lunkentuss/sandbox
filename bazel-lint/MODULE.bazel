@@ -1,0 +1,14 @@
+module(name = "bazel_lint")
+
+# No external dependencies: linters are the locally installed ones, see local_tool.bzl.
+local_tool = use_repo_rule("//:local_tool.bzl", "local_tool")
+
+local_tool(
+    name = "local_ruff",
+    tool = "ruff",
+)
+
+local_tool(
+    name = "local_rumdl",
+    tool = "rumdl",
+)
