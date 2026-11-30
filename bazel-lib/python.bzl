@@ -14,11 +14,14 @@ assumes this layout in the calling package:
 
 and creates:
 
-    :hello             bazel run  //:hello       runs main.py with the local python3
-    :hello_smoke_test  runs main.py as a test; fails on a non-zero exit
-    :hello_ruff        ruff on all Python files
-    :hello_rumdl       rumdl on all Markdown files
-    :hello_test        bazel test //:hello_test  all three tests above
+    :hello        bazel run //:hello   runs main.py with the local python3
+    :smoke_test                        runs main.py as a test; fails on a non-zero exit
+    :ruff                              ruff on all Python files
+    :rumdl                             rumdl on all Markdown files
+
+Only the program is named after `name`. The tests have fixed names, so there is
+one python_project per package. Run all of them with `bazel test //...` (or
+`bazel test //pkg:all` for one package).
 """
 
 load(":lint.bzl", "ruff_test", "rumdl_test")
@@ -37,7 +40,7 @@ def python_project(
     """Creates run, smoke test and lint targets for a Python project.
 
     Args:
-      name: Base name for the generated targets.
+      name: Name of the program target (for `bazel run`).
       main: Entry point, run as `python3 <main>` from the package root.
       srcs: Python sources. Defaults to all **/*.py files in the package.
       docs: Markdown files. Defaults to all **/*.md files in the package.
@@ -58,17 +61,7 @@ def python_project(
     )
 
     native.sh_binary(name = name, **(run | kwargs))
-    native.sh_test(name = name + "_smoke_test", size = "small", **(run | kwargs))
+    native.sh_test(name = "smoke_test", size = "small", **(run | kwargs))
 
-    ruff_test(name = name + "_ruff", srcs = srcs, config = ruff_config, **kwargs)
-    rumdl_test(name = name + "_rumdl", srcs = docs, config = rumdl_config, **kwargs)
-
-    native.test_suite(
-        name = name + "_test",
-        tests = [
-            name + "_smoke_test",
-            name + "_ruff",
-            name + "_rumdl",
-        ],
-        **kwargs
-    )
+    ruff_test(name = "ruff", srcs = srcs, config = ruff_config, **kwargs)
+    rumdl_test(name = "rumdl", srcs = docs, config = rumdl_config, **kwargs)

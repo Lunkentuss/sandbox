@@ -1,18 +1,20 @@
+# Targets can also be written as full labels, e.g. `bazel test //:ruff` instead of `bazel test ruff`.
+
 .PHONY: test
 test:
-	bazel test //:hello_test
+	bazel test ...
 
 .PHONY: lint-python
 lint-python:
-	bazel test //:hello_ruff
+	bazel test ruff
 
 .PHONY: lint-markdown
 lint-markdown:
-	bazel test //:hello_rumdl
+	bazel test rumdl
 
 .PHONY: run
 run:
-	bazel run //:hello
+	bazel run hello
 
 .PHONY: clean
 clean:
