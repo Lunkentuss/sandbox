@@ -1,0 +1,3 @@
+# Keep Bazel (and globs like **/*.md) out of these directories
+.bazel
+.git

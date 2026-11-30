@@ -1,0 +1,2 @@
+# Put convenience symlinks (bin, out, testlogs, ...) under .bazel/ instead of bazel-* in the root
+build --symlink_prefix=.bazel/

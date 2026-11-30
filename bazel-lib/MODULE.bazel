@@ -1,0 +1,19 @@
+module(
+    name = "sandbox_bazel_lib",
+    version = "0.1.0",
+)
+
+# The linters are the locally installed ones (see local_tool.bzl). These
+# repositories are internal to this module: consumers use them through the
+# macros in lint.bzl and never refer to them directly.
+local_tool = use_repo_rule("//:local_tool.bzl", "local_tool")
+
+local_tool(
+    name = "local_ruff",
+    tool = "ruff",
+)
+
+local_tool(
+    name = "local_rumdl",
+    tool = "rumdl",
+)

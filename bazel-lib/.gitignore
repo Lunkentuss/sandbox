@@ -1,0 +1,9 @@
+# Bazel convenience symlinks (see --symlink_prefix in .bazelrc)
+/.bazel/
+# Default-prefix symlinks, in case Bazel is run without the .bazelrc setting
+/bazel-*
+
+# Ruff / Python caches
+.ruff_cache/
+__pycache__/
+*.py[cod]
