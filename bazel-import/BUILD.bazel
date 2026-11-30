@@ -1,8 +1,8 @@
 load("@sandbox_bazel_lib//:python.bzl", "python_project")
 
 # Assumes the standard layout: main.py, **/*.py, **/*.md, .ruff.toml, .rumdl.toml.
-# Creates :hello (bazel run), the tests :smoke_test, :ruff, :ruff_format and :rumdl
-# (bazel test //...) and the fix steps :ruff_fix, :rumdl_fix and :fix (bazel run).
+# Creates :hello (bazel run hello), :smoke_test, the lint_* tests with the suite
+# :lint (bazel test lint) and the fix_* targets with :fix (bazel run fix).
 python_project(
     name = "hello",
     main = "main.py",

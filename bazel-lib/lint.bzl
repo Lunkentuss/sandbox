@@ -1,31 +1,35 @@
 """Lint test and fix macros for use from other Bazel modules.
 
-    load("@sandbox_bazel_lib//:lint.bzl", "lint_fix", "ruff_fix", "ruff_format_test", "ruff_test", "rumdl_fix", "rumdl_test")
+    load("@sandbox_bazel_lib//:lint.bzl", "fix_suite", "lint_suite", "ruff_fix", "ruff_format_test", "ruff_test", "rumdl_fix", "rumdl_test")
 
-    ruff_test(name = "ruff")                # bazel test ruff:         lint all **/*.py files
-    ruff_format_test(name = "ruff_format")  # bazel test ruff_format:  check their formatting
-    rumdl_test(name = "rumdl")              # bazel test rumdl:        lint all **/*.md files
-    ruff_fix(name = "ruff_fix")             # bazel run ruff_fix:      fix and format Python in place
-    rumdl_fix(name = "rumdl_fix")           # bazel run rumdl_fix:     fix Markdown in place
-    lint_fix(name = "fix", fixes = [":ruff_fix", ":rumdl_fix"])
-                                            # bazel run fix:           both fixes, in parallel
+    ruff_test(name = "lint_ruff")                # bazel test lint_ruff:         lint all **/*.py files
+    ruff_format_test(name = "lint_ruff_format")  # bazel test lint_ruff_format:  check their formatting
+    rumdl_test(name = "lint_rumdl")              # bazel test lint_rumdl:        lint all **/*.md files
+    lint_suite(name = "lint")                    # bazel test lint:              all lint tests, in parallel
+
+    ruff_fix(name = "fix_ruff")                  # bazel run fix_ruff:           fix and format Python in place
+    rumdl_fix(name = "fix_rumdl")                # bazel run fix_rumdl:          fix Markdown in place
+    fix_suite(name = "fix")                      # bazel run fix:                all fixes, in parallel
 
 By convention, `srcs` defaults to all matching files in the calling package and
 below, and `config` to the config file in that package (.ruff.toml, .rumdl.toml).
-Both can be overridden.
+Both can be overridden. Name lint tests `lint_*` and fix targets `fix_*`.
 
 The *_test macros create an sh_test that runs the linter on `srcs` and fails on
-any violation. The *_fix macros create targets for `bazel run` that run the same
-linter, files and config in fix mode in the source tree, so fixes land in the
-real files. ruff_fix covers both tests' issues: `ruff check --fix` for lint
-violations, then `ruff format` for formatting, one after the other (they rewrite
-the same files). lint_fix runs fix targets in parallel. The sequencing and
-parallelism come from `multirun` (rules_multirun). The linter is the one
-installed locally (see local_tool.bzl); its binary is a test input, so a
-different linter version reruns the test.
+any violation, tagged "lint". lint_suite is a test_suite of every test in the
+package tagged "lint"; Bazel runs them in parallel.
 
-Labels wrapped in Label() resolve relative to this module, not to the caller,
-so callers don't need access to the @local_* repositories.
+The *_fix macros create targets for `bazel run` that run the same linter, files
+and config in fix mode in the source tree, so fixes land in the real files. They
+are tagged "fix", and fix_suite runs every target in the package tagged "fix" in
+parallel. ruff_fix covers both ruff tests: `ruff check --fix`, then `ruff format`,
+one after the other in internal `_<name>_*` steps (they rewrite the same files).
+The sequencing and parallelism come from `multirun` (rules_multirun).
+
+The linter is the one installed locally (see local_tool.bzl); its binary is a
+test input, so a different linter version reruns the test. Labels wrapped in
+Label() resolve relative to this module, not to the caller, so callers don't
+need access to the @local_* repositories.
 """
 
 load("@rules_multirun//:defs.bzl", "multirun")
@@ -35,8 +39,16 @@ _FIX_SH = Label("//:fix.sh")
 _RUFF = Label("@local_ruff//:ruff")
 _RUMDL = Label("@local_rumdl//:rumdl")
 
+# Tags that lint_suite and fix_suite collect targets by.
+LINT_TAG = "lint"
+FIX_TAG = "fix"
+
 def _rootpath(label):
     return "$(rootpath {})".format(label)
+
+def _with_tag(kwargs, tag):
+    """Returns kwargs with `tag` added to its tags."""
+    return kwargs | {"tags": kwargs.get("tags", []) + [tag]}
 
 # A linter invocation: `<linter> <check or fix args...> --config <config> <srcs...>`.
 # Shared by the test (check_args) and the fix target (fix_args), so both see the
@@ -87,7 +99,7 @@ def _lint_test(name, cmd, size = "small", **kwargs):
         args = _command_args(cmd, cmd.check_args),
         data = _command_data(cmd),
         size = size,
-        **kwargs
+        **_with_tag(kwargs, LINT_TAG)
     )
 
 def _fix_binary(name, cmd, **kwargs):
@@ -104,7 +116,7 @@ def ruff_test(name, srcs = None, config = ".ruff.toml", args = [], **kwargs):
     """Lints Python files with ruff.
 
     Args:
-      name: Name of the test target.
+      name: Name of the test target, by convention lint_*.
       srcs: Python files to lint. Defaults to all **/*.py files in the package.
       config: ruff config file (ruff.toml, .ruff.toml or pyproject.toml).
       args: Extra arguments for `ruff check`.
@@ -116,7 +128,7 @@ def ruff_format_test(name, srcs = None, config = ".ruff.toml", args = [], **kwar
     """Checks that Python files are formatted with `ruff format`.
 
     Args:
-      name: Name of the test target.
+      name: Name of the test target, by convention lint_*.
       srcs: Python files to check. Defaults to all **/*.py files in the package.
       config: ruff config file (ruff.toml, .ruff.toml or pyproject.toml).
       args: Extra arguments for `ruff format --check`.
@@ -128,7 +140,7 @@ def rumdl_test(name, srcs = None, config = ".rumdl.toml", args = [], **kwargs):
     """Lints Markdown files with rumdl.
 
     Args:
-      name: Name of the test target.
+      name: Name of the test target, by convention lint_*.
       srcs: Markdown files to lint. Defaults to all **/*.md files in the package.
       config: rumdl config file (.rumdl.toml).
       args: Extra arguments for `rumdl check`.
@@ -136,56 +148,76 @@ def rumdl_test(name, srcs = None, config = ".rumdl.toml", args = [], **kwargs):
     """
     _lint_test(name = name, cmd = _rumdl(srcs, config, args), **kwargs)
 
+def lint_suite(name, **kwargs):
+    """A test suite of all lint tests in the package (use with bazel test).
+
+    Includes every test in the package tagged "lint", which the *_test macros
+    above add, wherever in the BUILD file they are declared. Bazel runs the
+    tests in parallel.
+
+    Args:
+      name: Name of the suite, by convention "lint".
+      **kwargs: Passed on to test_suite.
+    """
+    native.test_suite(name = name, tags = [LINT_TAG], **kwargs)
+
 def ruff_fix(name, srcs = None, config = ".ruff.toml", args = [], **kwargs):
     """Fixes and formats Python files in place (use with bazel run).
 
-    Runs `ruff check --fix` (target `<name>_check`), then `ruff format`
-    (`<name>_format`), which together fix what ruff_test and ruff_format_test
+    Runs `ruff check --fix` (internal step `_<name>_check`), then `ruff format`
+    (`_<name>_format`), which together fix what ruff_test and ruff_format_test
     report (where ruff can fix it). They run one after the other, since both
     rewrite the same files.
 
     Args:
-      name: Name of the target.
+      name: Name of the target, by convention fix_*.
       srcs: Python files to fix. Defaults to all **/*.py files in the package.
       config: ruff config file.
       args: Extra arguments for `ruff check --fix`.
-      **kwargs: Passed on to sh_binary.
+      **kwargs: Passed on to the generated targets.
     """
-    _fix_binary(name = name + "_check", cmd = _ruff(srcs, config, args), **kwargs)
-    _fix_binary(name = name + "_format", cmd = _ruff_format(srcs, config, []), **kwargs)
+    check = "_" + name + "_check"
+    format = "_" + name + "_format"
+    _fix_binary(name = check, cmd = _ruff(srcs, config, args), **kwargs)
+    _fix_binary(name = format, cmd = _ruff_format(srcs, config, []), **kwargs)
     multirun(
         name = name,
-        commands = [":" + name + "_check", ":" + name + "_format"],
+        commands = [":" + check, ":" + format],
         jobs = 1,  # in order
         keep_going = True,  # format even if check left unfixable issues
-        **kwargs
+        **_with_tag(kwargs, FIX_TAG)
     )
 
 def rumdl_fix(name, srcs = None, config = ".rumdl.toml", args = [], **kwargs):
     """Fixes Markdown files in place with `rumdl check --fix` (use with bazel run).
 
     Args:
-      name: Name of the target.
+      name: Name of the target, by convention fix_*.
       srcs: Markdown files to fix. Defaults to all **/*.md files in the package.
       config: rumdl config file.
       args: Extra arguments for `rumdl check --fix`.
       **kwargs: Passed on to sh_binary.
     """
-    _fix_binary(name = name, cmd = _rumdl(srcs, config, args), **kwargs)
+    _fix_binary(name = name, cmd = _rumdl(srcs, config, args), **_with_tag(kwargs, FIX_TAG))
 
-def lint_fix(name, fixes, **kwargs):
-    """Runs several fix targets in parallel from a single target (use with bazel run).
-
-    Example: lint_fix(name = "fix", fixes = [":ruff_fix", ":rumdl_fix"])
+def fix_suite(name, fixes = None, **kwargs):
+    """Runs all fix targets in the package in parallel (use with bazel run).
 
     Only combine fixes that rewrite different files (e.g. Python and Markdown);
     fixes for the same files belong in one sequential target, like ruff_fix.
 
     Args:
-      name: Name of the target.
-      fixes: Fix targets to run, e.g. from ruff_fix and rumdl_fix.
+      name: Name of the target, by convention "fix".
+      fixes: Fix targets to run. Defaults to every target tagged "fix" that is
+        declared in the package before this call (from ruff_fix, rumdl_fix).
       **kwargs: Passed on to multirun.
     """
+    if fixes == None:
+        fixes = sorted([
+            ":" + rule["name"]
+            for rule in native.existing_rules().values()
+            if FIX_TAG in rule.get("tags", [])
+        ])
     multirun(
         name = name,
         commands = fixes,

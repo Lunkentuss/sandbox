@@ -6,19 +6,20 @@ build steps from another module, `../bazel-lib`, and uses them on its own files.
 layout (`main.py`, `**/*.py`, `**/*.md`, `.ruff.toml`, `.rumdl.toml`) and
 creates these targets:
 
-| Target           | Command                  | What it does                                     |
-| ---------------- | ------------------------ | ------------------------------------------------ |
-| `//:hello`       | `bazel run hello`        | Runs `main.py`                                   |
-| `//:smoke_test`  | `bazel test smoke_test`  | Runs `main.py` as a test                         |
-| `//:ruff`        | `bazel test ruff`        | Lints all Python files with ruff                 |
-| `//:ruff_format` | `bazel test ruff_format` | Checks Python formatting (`ruff format --check`) |
-| `//:rumdl`       | `bazel test rumdl`       | Lints all Markdown files with rumdl              |
-| `//:ruff_fix`    | `bazel run ruff_fix`     | Fixes and formats Python files in place          |
-| `//:rumdl_fix`   | `bazel run rumdl_fix`    | Fixes Markdown files in place                    |
-| `//:fix`         | `bazel run fix`          | Runs both fixes, in parallel                     |
+| Target                | Command                       | What it does                          |
+| --------------------- | ----------------------------- | ------------------------------------- |
+| `//:hello`            | `bazel run hello`             | Runs `main.py`                        |
+| `//:smoke_test`       | `bazel test smoke_test`       | Runs `main.py` as a test              |
+| `//:lint_ruff`        | `bazel test lint_ruff`        | Lints Python files with ruff          |
+| `//:lint_ruff_format` | `bazel test lint_ruff_format` | Checks Python formatting              |
+| `//:lint_rumdl`       | `bazel test lint_rumdl`       | Lints Markdown files with rumdl       |
+| `//:lint`             | `bazel test lint`             | Runs all `lint_*` tests, in parallel  |
+| `//:fix_ruff`         | `bazel run fix_ruff`          | Fixes and formats Python in place     |
+| `//:fix_rumdl`        | `bazel run fix_rumdl`         | Fixes Markdown in place               |
+| `//:fix`              | `bazel run fix`               | Runs all `fix_*` targets, in parallel |
 
-`bazel test //...` runs all four tests. The fix steps write to the source files, so
-they are `bazel run` targets rather than tests.
+`bazel test //...` runs all tests, including the smoke test. The fix steps write
+to the source files, so they are `bazel run` targets rather than tests.
 
 `MODULE.bazel` depends on `sandbox_bazel_lib` and points it at the sibling
 directory with `local_path_override`. A project in another repository would use
@@ -30,9 +31,8 @@ The following commands can be used to illustrate its usage. Make sure you have
 
 ```Makefile
 nix develop        # Shell with bazel, python3, ruff and rumdl (from bazel-lib)
-make test          # Run, lint and format-check Python, lint Markdown (bazel test //...)
-make lint-python   # Only ruff (bazel test //:ruff)
-make lint-markdown # Only rumdl (bazel test //:rumdl)
-make fix           # Fix Python and Markdown in place (bazel run fix)
+make test          # All tests: smoke test and lint (bazel test //...)
+make lint          # All lint tests (bazel test lint)
+make fix           # All fixes, in place (bazel run fix)
 make run           # Run the program (bazel run //:hello)
 ```

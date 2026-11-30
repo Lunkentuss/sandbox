@@ -1,4 +1,4 @@
-"""A Python project as a single macro: run, smoke test and lint.
+"""A Python project as a single macro: run, smoke test, lint and fix.
 
     load("@sandbox_bazel_lib//:python.bzl", "python_project")
 
@@ -14,22 +14,23 @@ assumes this layout in the calling package:
 
 and creates:
 
-    :hello        bazel run //:hello   runs main.py with the local python3
-    :smoke_test                        runs main.py as a test; fails on a non-zero exit
-    :ruff                              ruff on all Python files
-    :ruff_format                       ruff format --check on all Python files
-    :rumdl                             rumdl on all Markdown files
-    :ruff_fix     bazel run ruff_fix   ruff --fix, then ruff format on all Python files, in place
-                                       (:ruff_fix_check, then :ruff_fix_format)
-    :rumdl_fix    bazel run rumdl_fix  rumdl --fix on all Markdown files, in place
-    :fix          bazel run fix        both fixes, in parallel
+    :hello             bazel run hello              runs main.py with the local python3
+    :smoke_test        bazel test smoke_test        runs main.py as a test; fails on a non-zero exit
+    :lint_ruff         bazel test lint_ruff         ruff on all Python files
+    :lint_ruff_format  bazel test lint_ruff_format  ruff format --check on all Python files
+    :lint_rumdl        bazel test lint_rumdl        rumdl on all Markdown files
+    :lint              bazel test lint              all lint_* tests, in parallel
+    :fix_ruff          bazel run fix_ruff           ruff --fix, then ruff format on all Python files,
+                                                    in place (internal steps _fix_ruff_*)
+    :fix_rumdl         bazel run fix_rumdl          rumdl --fix on all Markdown files, in place
+    :fix               bazel run fix                all fix_* targets, in parallel
 
 Only the program is named after `name`. The others have fixed names, so there is
-one python_project per package. Run all of them with `bazel test //...` (or
-`bazel test //pkg:all` for one package).
+one python_project per package. `bazel test //...` runs all tests, including the
+smoke test.
 """
 
-load(":lint.bzl", "lint_fix", "ruff_fix", "ruff_format_test", "ruff_test", "rumdl_fix", "rumdl_test")
+load(":lint.bzl", "fix_suite", "lint_suite", "ruff_fix", "ruff_format_test", "ruff_test", "rumdl_fix", "rumdl_test")
 
 _PYTHON = Label("@local_python//:python3")
 _PYTHON_RUN_SH = Label("//:python_run.sh")
@@ -68,10 +69,11 @@ def python_project(
     native.sh_binary(name = name, **(run | kwargs))
     native.sh_test(name = "smoke_test", size = "small", **(run | kwargs))
 
-    ruff_test(name = "ruff", srcs = srcs, config = ruff_config, **kwargs)
-    ruff_format_test(name = "ruff_format", srcs = srcs, config = ruff_config, **kwargs)
-    rumdl_test(name = "rumdl", srcs = docs, config = rumdl_config, **kwargs)
+    ruff_test(name = "lint_ruff", srcs = srcs, config = ruff_config, **kwargs)
+    ruff_format_test(name = "lint_ruff_format", srcs = srcs, config = ruff_config, **kwargs)
+    rumdl_test(name = "lint_rumdl", srcs = docs, config = rumdl_config, **kwargs)
+    lint_suite(name = "lint", **kwargs)
 
-    ruff_fix(name = "ruff_fix", srcs = srcs, config = ruff_config, **kwargs)
-    rumdl_fix(name = "rumdl_fix", srcs = docs, config = rumdl_config, **kwargs)
-    lint_fix(name = "fix", fixes = [":ruff_fix", ":rumdl_fix"], **kwargs)
+    ruff_fix(name = "fix_ruff", srcs = srcs, config = ruff_config, **kwargs)
+    rumdl_fix(name = "fix_rumdl", srcs = docs, config = rumdl_config, **kwargs)
+    fix_suite(name = "fix", **kwargs)

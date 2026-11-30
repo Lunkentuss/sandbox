@@ -4,7 +4,7 @@ test:
 
 .PHONY: fix
 fix:
-	bazel run rumdl_fix
+	bazel run fix
 
 .PHONY: clean
 clean:

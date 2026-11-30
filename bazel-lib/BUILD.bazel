@@ -1,4 +1,4 @@
-load("//:lint.bzl", "rumdl_fix", "rumdl_test")
+load("//:lint.bzl", "fix_suite", "lint_suite", "rumdl_fix", "rumdl_test")
 
 # Used by the macros in lint.bzl and python.bzl, from whichever module calls them.
 exports_files([
@@ -7,8 +7,12 @@ exports_files([
     "python_run.sh",
 ])
 
-# Lint (bazel test rumdl) and fix (bazel run rumdl_fix) this module's own
-# Markdown with its own macros.
-rumdl_test(name = "rumdl")
+# Lint (bazel test lint) and fix (bazel run fix) this module's own Markdown with
+# its own macros.
+rumdl_test(name = "lint_rumdl")
 
-rumdl_fix(name = "rumdl_fix")
+lint_suite(name = "lint")
+
+rumdl_fix(name = "fix_rumdl")
+
+fix_suite(name = "fix")
