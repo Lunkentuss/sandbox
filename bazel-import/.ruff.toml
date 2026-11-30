@@ -1,0 +1,5 @@
+# Ruff configuration: https://docs.astral.sh/ruff/configuration/
+line-length = 100
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP"]

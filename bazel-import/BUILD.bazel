@@ -1,0 +1,14 @@
+load("@sandbox_bazel_lib//:lint.bzl", "ruff_test", "rumdl_test")
+
+# Python and Markdown files across all packages of this project.
+ruff_test(
+    name = "ruff",
+    srcs = glob(["**/*.py"]),
+    config = ".ruff.toml",
+)
+
+rumdl_test(
+    name = "rumdl",
+    srcs = glob(["**/*.md"]),
+    config = ".rumdl.toml",
+)

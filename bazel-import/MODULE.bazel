@@ -1,0 +1,20 @@
+module(name = "bazel_import")
+
+# Lint test macros from ../bazel-lib (see BUILD.bazel).
+bazel_dep(name = "sandbox_bazel_lib", version = "0.1.0")
+
+# Within this monorepo: use the sibling directory directly, so changes to
+# bazel-lib are picked up without pushing.
+local_path_override(
+    module_name = "sandbox_bazel_lib",
+    path = "../bazel-lib",
+)
+
+# From another repository: fetch bazel-lib from GitHub at a pinned commit
+# instead (replace the override above with this one).
+#
+# archive_override(
+#     module_name = "sandbox_bazel_lib",
+#     urls = ["https://github.com/Lunkentuss/sandbox/archive/<commit>.tar.gz"],
+#     strip_prefix = "sandbox-<commit>/bazel-lib",
+# )
