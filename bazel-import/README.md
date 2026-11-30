@@ -15,7 +15,7 @@ creates these targets:
 | `//:rumdl`       | `bazel test rumdl`       | Lints all Markdown files with rumdl              |
 | `//:ruff_fix`    | `bazel run ruff_fix`     | Fixes and formats Python files in place          |
 | `//:rumdl_fix`   | `bazel run rumdl_fix`    | Fixes Markdown files in place                    |
-| `//:fix`         | `bazel run fix`          | Runs both fixes                                  |
+| `//:fix`         | `bazel run fix`          | Runs both fixes, in parallel                     |
 
 `bazel test //...` runs all four tests. The fix steps write to the source files, so
 they are `bazel run` targets rather than tests.

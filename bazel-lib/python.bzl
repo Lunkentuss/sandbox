@@ -19,9 +19,10 @@ and creates:
     :ruff                              ruff on all Python files
     :ruff_format                       ruff format --check on all Python files
     :rumdl                             rumdl on all Markdown files
-    :ruff_fix     bazel run ruff_fix   ruff --fix and ruff format on all Python files, in place
+    :ruff_fix     bazel run ruff_fix   ruff --fix, then ruff format on all Python files, in place
+                                       (:ruff_fix_check, then :ruff_fix_format)
     :rumdl_fix    bazel run rumdl_fix  rumdl --fix on all Markdown files, in place
-    :fix          bazel run fix        both fixes
+    :fix          bazel run fix        both fixes, in parallel
 
 Only the program is named after `name`. The others have fixed names, so there is
 one python_project per package. Run all of them with `bazel test //...` (or
@@ -73,11 +74,4 @@ def python_project(
 
     ruff_fix(name = "ruff_fix", srcs = srcs, config = ruff_config, **kwargs)
     rumdl_fix(name = "rumdl_fix", srcs = docs, config = rumdl_config, **kwargs)
-    lint_fix(
-        name = "fix",
-        python_srcs = srcs,
-        ruff_config = ruff_config,
-        markdown_srcs = docs,
-        rumdl_config = rumdl_config,
-        **kwargs
-    )
+    lint_fix(name = "fix", fixes = [":ruff_fix", ":rumdl_fix"], **kwargs)

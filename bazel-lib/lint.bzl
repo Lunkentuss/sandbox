@@ -7,22 +7,28 @@
     rumdl_test(name = "rumdl")              # bazel test rumdl:        lint all **/*.md files
     ruff_fix(name = "ruff_fix")             # bazel run ruff_fix:      fix and format Python in place
     rumdl_fix(name = "rumdl_fix")           # bazel run rumdl_fix:     fix Markdown in place
-    lint_fix(name = "fix")                  # bazel run fix:           all of the above fixes
+    lint_fix(name = "fix", fixes = [":ruff_fix", ":rumdl_fix"])
+                                            # bazel run fix:           both fixes, in parallel
 
 By convention, `srcs` defaults to all matching files in the calling package and
 below, and `config` to the config file in that package (.ruff.toml, .rumdl.toml).
 Both can be overridden.
 
 The *_test macros create an sh_test that runs the linter on `srcs` and fails on
-any violation. The *_fix macros create an sh_binary for `bazel run` that runs the
-same linter, files and config in fix mode in the source tree, so fixes land in
-the real files. ruff_fix covers both tests' issues: `ruff check --fix` for lint
-violations, then `ruff format` for formatting. The linter is the one installed locally (see local_tool.bzl); its
-binary is a test input, so a different linter version reruns the test.
+any violation. The *_fix macros create targets for `bazel run` that run the same
+linter, files and config in fix mode in the source tree, so fixes land in the
+real files. ruff_fix covers both tests' issues: `ruff check --fix` for lint
+violations, then `ruff format` for formatting, one after the other (they rewrite
+the same files). lint_fix runs fix targets in parallel. The sequencing and
+parallelism come from `multirun` (rules_multirun). The linter is the one
+installed locally (see local_tool.bzl); its binary is a test input, so a
+different linter version reruns the test.
 
 Labels wrapped in Label() resolve relative to this module, not to the caller,
 so callers don't need access to the @local_* repositories.
 """
+
+load("@rules_multirun//:defs.bzl", "multirun")
 
 _LINT_TEST_SH = Label("//:lint_test.sh")
 _FIX_SH = Label("//:fix.sh")
@@ -84,20 +90,13 @@ def _lint_test(name, cmd, size = "small", **kwargs):
         **kwargs
     )
 
-def _fix_binary(name, cmds, **kwargs):
-    args = []
-    data = {}  # dict as an ordered set: the same file may appear in several commands
-    for i, cmd in enumerate(cmds):
-        if i > 0:
-            args.append("---")
-        args += _command_args(cmd, cmd.fix_args)
-        for d in _command_data(cmd):
-            data[d] = None
+def _fix_binary(name, cmd, **kwargs):
+    """An sh_binary for `bazel run` that runs one linter command in fix mode."""
     native.sh_binary(
         name = name,
         srcs = [_FIX_SH],
-        args = args,
-        data = list(data.keys()),
+        args = _command_args(cmd, cmd.fix_args),
+        data = _command_data(cmd),
         **kwargs
     )
 
@@ -140,8 +139,10 @@ def rumdl_test(name, srcs = None, config = ".rumdl.toml", args = [], **kwargs):
 def ruff_fix(name, srcs = None, config = ".ruff.toml", args = [], **kwargs):
     """Fixes and formats Python files in place (use with bazel run).
 
-    Runs `ruff check --fix`, then `ruff format`, which together fix what
-    ruff_test and ruff_format_test report (where ruff can fix it).
+    Runs `ruff check --fix` (target `<name>_check`), then `ruff format`
+    (`<name>_format`), which together fix what ruff_test and ruff_format_test
+    report (where ruff can fix it). They run one after the other, since both
+    rewrite the same files.
 
     Args:
       name: Name of the target.
@@ -150,9 +151,13 @@ def ruff_fix(name, srcs = None, config = ".ruff.toml", args = [], **kwargs):
       args: Extra arguments for `ruff check --fix`.
       **kwargs: Passed on to sh_binary.
     """
-    _fix_binary(
+    _fix_binary(name = name + "_check", cmd = _ruff(srcs, config, args), **kwargs)
+    _fix_binary(name = name + "_format", cmd = _ruff_format(srcs, config, []), **kwargs)
+    multirun(
         name = name,
-        cmds = [_ruff(srcs, config, args), _ruff_format(srcs, config, [])],
+        commands = [":" + name + "_check", ":" + name + "_format"],
+        jobs = 1,  # in order
+        keep_going = True,  # format even if check left unfixable issues
         **kwargs
     )
 
@@ -166,31 +171,25 @@ def rumdl_fix(name, srcs = None, config = ".rumdl.toml", args = [], **kwargs):
       args: Extra arguments for `rumdl check --fix`.
       **kwargs: Passed on to sh_binary.
     """
-    _fix_binary(name = name, cmds = [_rumdl(srcs, config, args)], **kwargs)
+    _fix_binary(name = name, cmd = _rumdl(srcs, config, args), **kwargs)
 
-def lint_fix(
-        name,
-        python_srcs = None,
-        ruff_config = ".ruff.toml",
-        markdown_srcs = None,
-        rumdl_config = ".rumdl.toml",
-        **kwargs):
-    """Runs ruff_fix and rumdl_fix from a single target (use with bazel run).
+def lint_fix(name, fixes, **kwargs):
+    """Runs several fix targets in parallel from a single target (use with bazel run).
+
+    Example: lint_fix(name = "fix", fixes = [":ruff_fix", ":rumdl_fix"])
+
+    Only combine fixes that rewrite different files (e.g. Python and Markdown);
+    fixes for the same files belong in one sequential target, like ruff_fix.
 
     Args:
       name: Name of the target.
-      python_srcs: Python files. Defaults to all **/*.py files in the package.
-      ruff_config: ruff config file.
-      markdown_srcs: Markdown files. Defaults to all **/*.md files in the package.
-      rumdl_config: rumdl config file.
-      **kwargs: Passed on to sh_binary.
+      fixes: Fix targets to run, e.g. from ruff_fix and rumdl_fix.
+      **kwargs: Passed on to multirun.
     """
-    _fix_binary(
+    multirun(
         name = name,
-        cmds = [
-            _ruff(python_srcs, ruff_config, []),
-            _ruff_format(python_srcs, ruff_config, []),
-            _rumdl(markdown_srcs, rumdl_config, []),
-        ],
+        commands = fixes,
+        jobs = 0,  # all in parallel
+        buffer_output = True,  # print each fix's output as one block
         **kwargs
     )
