@@ -12,6 +12,10 @@ lint-python:
 lint-markdown:
 	bazel test rumdl
 
+.PHONY: fix
+fix:
+	bazel run fix
+
 .PHONY: run
 run:
 	bazel run hello

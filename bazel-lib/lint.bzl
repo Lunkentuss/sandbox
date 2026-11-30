@@ -1,15 +1,21 @@
-"""Lint test macros for use from other Bazel modules.
+"""Lint test and fix macros for use from other Bazel modules.
 
-    load("@sandbox_bazel_lib//:lint.bzl", "ruff_test", "rumdl_test")
+    load("@sandbox_bazel_lib//:lint.bzl", "lint_fix", "ruff_fix", "ruff_test", "rumdl_fix", "rumdl_test")
 
-    ruff_test(name = "ruff")    # all **/*.py files, config .ruff.toml
-    rumdl_test(name = "rumdl")  # all **/*.md files, config .rumdl.toml
+    ruff_test(name = "ruff")        # bazel test ruff:      check all **/*.py files
+    rumdl_test(name = "rumdl")      # bazel test rumdl:     check all **/*.md files
+    ruff_fix(name = "ruff_fix")     # bazel run ruff_fix:   fix them in place
+    rumdl_fix(name = "rumdl_fix")   # bazel run rumdl_fix:  fix them in place
+    lint_fix(name = "fix")          # bazel run fix:        both fixes
 
 By convention, `srcs` defaults to all matching files in the calling package and
-below, and `config` to the config file in that package. Both can be overridden.
+below, and `config` to the config file in that package (.ruff.toml, .rumdl.toml).
+Both can be overridden.
 
-Each macro creates an sh_test that runs the linter on `srcs` and fails on any
-violation. The linter is the one installed locally (see local_tool.bzl); its
+The *_test macros create an sh_test that runs the linter on `srcs` and fails on
+any violation. The *_fix macros create an sh_binary for `bazel run` that runs the
+same linter, files and config with --fix in the source tree, so fixes land in the
+real files. The linter is the one installed locally (see local_tool.bzl); its
 binary is a test input, so a different linter version reruns the test.
 
 Labels wrapped in Label() resolve relative to this module, not to the caller,
@@ -17,19 +23,64 @@ so callers don't need access to the @local_* repositories.
 """
 
 _LINT_TEST_SH = Label("//:lint_test.sh")
+_FIX_SH = Label("//:fix.sh")
 _RUFF = Label("@local_ruff//:ruff")
 _RUMDL = Label("@local_rumdl//:rumdl")
 
 def _rootpath(label):
     return "$(rootpath {})".format(label)
 
-def _lint_test(name, linter, linter_args, srcs, config, size = "small", **kwargs):
+# A linter invocation: `<linter> <args...> [--fix] --config <config> <srcs...>`.
+# Shared by the test and the fix target, so both see the same files and config.
+
+def _ruff(srcs, config, args):
+    return struct(
+        linter = _RUFF,
+        args = ["check", "--no-cache"] + args,
+        srcs = native.glob(["**/*.py"]) if srcs == None else srcs,
+        config = config,
+    )
+
+def _rumdl(srcs, config, args):
+    return struct(
+        linter = _RUMDL,
+        args = ["check", "--no-cache"] + args,
+        srcs = native.glob(["**/*.md"]) if srcs == None else srcs,
+        config = config,
+    )
+
+def _command_args(cmd, extra_args = []):
+    return ([_rootpath(cmd.linter)] + cmd.args + extra_args +
+            ["--config", _rootpath(cmd.config)] +
+            [_rootpath(s) for s in cmd.srcs])
+
+def _command_data(cmd):
+    return [cmd.linter, cmd.config] + cmd.srcs
+
+def _lint_test(name, cmd, size = "small", **kwargs):
     native.sh_test(
         name = name,
         srcs = [_LINT_TEST_SH],
-        args = [_rootpath(linter)] + linter_args + [_rootpath(config)] + [_rootpath(s) for s in srcs],
-        data = [linter, config] + srcs,
+        args = _command_args(cmd),
+        data = _command_data(cmd),
         size = size,
+        **kwargs
+    )
+
+def _fix_binary(name, cmds, **kwargs):
+    args = []
+    data = {}  # dict as an ordered set: the same file may appear in several commands
+    for i, cmd in enumerate(cmds):
+        if i > 0:
+            args.append("---")
+        args += _command_args(cmd, ["--fix"])
+        for d in _command_data(cmd):
+            data[d] = None
+    native.sh_binary(
+        name = name,
+        srcs = [_FIX_SH],
+        args = args,
+        data = list(data.keys()),
         **kwargs
     )
 
@@ -43,14 +94,7 @@ def ruff_test(name, srcs = None, config = ".ruff.toml", args = [], **kwargs):
       args: Extra arguments for `ruff check`.
       **kwargs: Passed on to sh_test (e.g. tags, size).
     """
-    _lint_test(
-        name = name,
-        linter = _RUFF,
-        linter_args = ["check", "--no-cache"] + args + ["--config"],
-        srcs = native.glob(["**/*.py"]) if srcs == None else srcs,
-        config = config,
-        **kwargs
-    )
+    _lint_test(name = name, cmd = _ruff(srcs, config, args), **kwargs)
 
 def rumdl_test(name, srcs = None, config = ".rumdl.toml", args = [], **kwargs):
     """Lints Markdown files with rumdl.
@@ -62,11 +106,54 @@ def rumdl_test(name, srcs = None, config = ".rumdl.toml", args = [], **kwargs):
       args: Extra arguments for `rumdl check`.
       **kwargs: Passed on to sh_test (e.g. tags, size).
     """
-    _lint_test(
+    _lint_test(name = name, cmd = _rumdl(srcs, config, args), **kwargs)
+
+def ruff_fix(name, srcs = None, config = ".ruff.toml", args = [], **kwargs):
+    """Fixes Python files in place with `ruff check --fix` (use with bazel run).
+
+    Args:
+      name: Name of the target.
+      srcs: Python files to fix. Defaults to all **/*.py files in the package.
+      config: ruff config file.
+      args: Extra arguments for `ruff check --fix`.
+      **kwargs: Passed on to sh_binary.
+    """
+    _fix_binary(name = name, cmds = [_ruff(srcs, config, args)], **kwargs)
+
+def rumdl_fix(name, srcs = None, config = ".rumdl.toml", args = [], **kwargs):
+    """Fixes Markdown files in place with `rumdl check --fix` (use with bazel run).
+
+    Args:
+      name: Name of the target.
+      srcs: Markdown files to fix. Defaults to all **/*.md files in the package.
+      config: rumdl config file.
+      args: Extra arguments for `rumdl check --fix`.
+      **kwargs: Passed on to sh_binary.
+    """
+    _fix_binary(name = name, cmds = [_rumdl(srcs, config, args)], **kwargs)
+
+def lint_fix(
+        name,
+        python_srcs = None,
+        ruff_config = ".ruff.toml",
+        markdown_srcs = None,
+        rumdl_config = ".rumdl.toml",
+        **kwargs):
+    """Runs both ruff_fix and rumdl_fix from a single target (use with bazel run).
+
+    Args:
+      name: Name of the target.
+      python_srcs: Python files. Defaults to all **/*.py files in the package.
+      ruff_config: ruff config file.
+      markdown_srcs: Markdown files. Defaults to all **/*.md files in the package.
+      rumdl_config: rumdl config file.
+      **kwargs: Passed on to sh_binary.
+    """
+    _fix_binary(
         name = name,
-        linter = _RUMDL,
-        linter_args = ["check", "--no-cache"] + args + ["--config"],
-        srcs = native.glob(["**/*.md"]) if srcs == None else srcs,
-        config = config,
+        cmds = [
+            _ruff(python_srcs, ruff_config, []),
+            _rumdl(markdown_srcs, rumdl_config, []),
+        ],
         **kwargs
     )
