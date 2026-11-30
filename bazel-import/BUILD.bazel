@@ -1,14 +1,9 @@
-load("@sandbox_bazel_lib//:lint.bzl", "ruff_test", "rumdl_test")
+load("@sandbox_bazel_lib//:python.bzl", "python_project")
 
-# Python and Markdown files across all packages of this project.
-ruff_test(
-    name = "ruff",
-    srcs = glob(["**/*.py"]),
-    config = ".ruff.toml",
-)
-
-rumdl_test(
-    name = "rumdl",
-    srcs = glob(["**/*.md"]),
-    config = ".rumdl.toml",
+# Assumes the standard layout: main.py, **/*.py, **/*.md, .ruff.toml, .rumdl.toml.
+# Creates :hello (bazel run), :hello_smoke_test, :hello_ruff, :hello_rumdl and
+# the suite :hello_test that runs all three tests.
+python_project(
+    name = "hello",
+    main = "main.py",
 )

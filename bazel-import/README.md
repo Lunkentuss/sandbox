@@ -1,24 +1,31 @@
 # Bazel Import
 
 This directory illustrates a [Bazel](https://bazel.build) project that imports
-lint tests from another module, `../bazel-lib`, and uses them on its own files:
+build steps from another module, `../bazel-lib`, and uses them on its own files.
+`BUILD.bazel` contains a single `python_project` call, which assumes a standard
+layout (`main.py`, `**/*.py`, `**/*.md`, `.ruff.toml`, `.rumdl.toml`) and
+creates these targets:
 
-- `//:ruff` lints all Python files (`main.py`, `app/*.py`)
-- `//:rumdl` lints all Markdown files (`README.md`, `app/NOTES.md`)
+| Target                | What it does                          |
+| --------------------- | ------------------------------------- |
+| `//:hello`            | Runs `main.py` with `bazel run`       |
+| `//:hello_smoke_test` | Runs `main.py` as a test              |
+| `//:hello_ruff`       | Lints all Python files with ruff      |
+| `//:hello_rumdl`      | Lints all Markdown files with rumdl   |
+| `//:hello_test`       | Test suite with the three tests above |
 
 `MODULE.bazel` depends on `sandbox_bazel_lib` and points it at the sibling
 directory with `local_path_override`. A project in another repository would use
 the commented-out `archive_override` instead, which fetches `bazel-lib` from
-GitHub. `BUILD.bazel` loads the macros and gives them this project's files and
-config. The dev shell comes from the `bazel-lib` flake.
+GitHub. The dev shell comes from the `bazel-lib` flake.
 
 The following commands can be used to illustrate its usage. Make sure you have
-`nix` with flakes enabled, or `bazel`, `ruff` and `rumdl` on `PATH`.
+`nix` with flakes enabled, or `bazel`, `python3`, `ruff` and `rumdl` on `PATH`.
 
 ```Makefile
-nix develop        # Shell with bazel, ruff and rumdl (from bazel-lib)
-make lint          # Run all linters (bazel test //...)
-make lint-python   # Only ruff (bazel test //:ruff)
-make lint-markdown # Only rumdl (bazel test //:rumdl)
-make run           # Run the program
+nix develop        # Shell with bazel, python3, ruff and rumdl (from bazel-lib)
+make test          # Run, lint Python and lint Markdown (bazel test //:hello_test)
+make lint-python   # Only ruff (bazel test //:hello_ruff)
+make lint-markdown # Only rumdl (bazel test //:hello_rumdl)
+make run           # Run the program (bazel run //:hello)
 ```

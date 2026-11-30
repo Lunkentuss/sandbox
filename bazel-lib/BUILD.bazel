@@ -1,11 +1,10 @@
 load("//:lint.bzl", "rumdl_test")
 
-# Used by the macros in lint.bzl, from whichever module calls them.
-exports_files(["lint_test.sh"])
+# Used by the macros in lint.bzl and python.bzl, from whichever module calls them.
+exports_files([
+    "lint_test.sh",
+    "python_run.sh",
+])
 
 # Lint this module's own Markdown with its own macro.
-rumdl_test(
-    name = "rumdl",
-    srcs = glob(["**/*.md"]),
-    config = ".rumdl.toml",
-)
+rumdl_test(name = "rumdl")

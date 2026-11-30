@@ -2,8 +2,11 @@
 
     load("@sandbox_bazel_lib//:lint.bzl", "ruff_test", "rumdl_test")
 
-    ruff_test(name = "ruff", srcs = glob(["**/*.py"]), config = ".ruff.toml")
-    rumdl_test(name = "rumdl", srcs = glob(["**/*.md"]), config = ".rumdl.toml")
+    ruff_test(name = "ruff")    # all **/*.py files, config .ruff.toml
+    rumdl_test(name = "rumdl")  # all **/*.md files, config .rumdl.toml
+
+By convention, `srcs` defaults to all matching files in the calling package and
+below, and `config` to the config file in that package. Both can be overridden.
 
 Each macro creates an sh_test that runs the linter on `srcs` and fails on any
 violation. The linter is the one installed locally (see local_tool.bzl); its
@@ -30,12 +33,12 @@ def _lint_test(name, linter, linter_args, srcs, config, size = "small", **kwargs
         **kwargs
     )
 
-def ruff_test(name, srcs, config, args = [], **kwargs):
+def ruff_test(name, srcs = None, config = ".ruff.toml", args = [], **kwargs):
     """Lints Python files with ruff.
 
     Args:
       name: Name of the test target.
-      srcs: Python files to lint.
+      srcs: Python files to lint. Defaults to all **/*.py files in the package.
       config: ruff config file (ruff.toml, .ruff.toml or pyproject.toml).
       args: Extra arguments for `ruff check`.
       **kwargs: Passed on to sh_test (e.g. tags, size).
@@ -44,17 +47,17 @@ def ruff_test(name, srcs, config, args = [], **kwargs):
         name = name,
         linter = _RUFF,
         linter_args = ["check", "--no-cache"] + args + ["--config"],
-        srcs = srcs,
+        srcs = native.glob(["**/*.py"]) if srcs == None else srcs,
         config = config,
         **kwargs
     )
 
-def rumdl_test(name, srcs, config, args = [], **kwargs):
+def rumdl_test(name, srcs = None, config = ".rumdl.toml", args = [], **kwargs):
     """Lints Markdown files with rumdl.
 
     Args:
       name: Name of the test target.
-      srcs: Markdown files to lint.
+      srcs: Markdown files to lint. Defaults to all **/*.md files in the package.
       config: rumdl config file (.rumdl.toml).
       args: Extra arguments for `rumdl check`.
       **kwargs: Passed on to sh_test (e.g. tags, size).
@@ -63,7 +66,7 @@ def rumdl_test(name, srcs, config, args = [], **kwargs):
         name = name,
         linter = _RUMDL,
         linter_args = ["check", "--no-cache"] + args + ["--config"],
-        srcs = srcs,
+        srcs = native.glob(["**/*.md"]) if srcs == None else srcs,
         config = config,
         **kwargs
     )

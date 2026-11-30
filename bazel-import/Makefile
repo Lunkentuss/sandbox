@@ -1,18 +1,18 @@
-.PHONY: lint
-lint:
-	bazel test //...
+.PHONY: test
+test:
+	bazel test //:hello_test
 
 .PHONY: lint-python
 lint-python:
-	bazel test //:ruff
+	bazel test //:hello_ruff
 
 .PHONY: lint-markdown
 lint-markdown:
-	bazel test //:rumdl
+	bazel test //:hello_rumdl
 
 .PHONY: run
 run:
-	python3 main.py
+	bazel run //:hello
 
 .PHONY: clean
 clean:

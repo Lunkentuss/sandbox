@@ -15,12 +15,13 @@
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
-      # `nix develop` gives a shell with Bazel and the linters the macros take
+      # `nix develop` gives a shell with Bazel, Python and the linters the macros take
       # from PATH (see local_tool.bzl). Consumers can reuse it via inputsFrom.
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
           packages = [
             pkgs.bazel
+            pkgs.python3
             pkgs.ruff
             pkgs.rumdl
           ];
