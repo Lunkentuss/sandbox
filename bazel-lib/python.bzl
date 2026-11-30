@@ -17,8 +17,9 @@ and creates:
     :hello        bazel run //:hello   runs main.py with the local python3
     :smoke_test                        runs main.py as a test; fails on a non-zero exit
     :ruff                              ruff on all Python files
+    :ruff_format                       ruff format --check on all Python files
     :rumdl                             rumdl on all Markdown files
-    :ruff_fix     bazel run ruff_fix   ruff --fix on all Python files, in place
+    :ruff_fix     bazel run ruff_fix   ruff --fix and ruff format on all Python files, in place
     :rumdl_fix    bazel run rumdl_fix  rumdl --fix on all Markdown files, in place
     :fix          bazel run fix        both fixes
 
@@ -27,7 +28,7 @@ one python_project per package. Run all of them with `bazel test //...` (or
 `bazel test //pkg:all` for one package).
 """
 
-load(":lint.bzl", "lint_fix", "ruff_fix", "ruff_test", "rumdl_fix", "rumdl_test")
+load(":lint.bzl", "lint_fix", "ruff_fix", "ruff_format_test", "ruff_test", "rumdl_fix", "rumdl_test")
 
 _PYTHON = Label("@local_python//:python3")
 _PYTHON_RUN_SH = Label("//:python_run.sh")
@@ -67,6 +68,7 @@ def python_project(
     native.sh_test(name = "smoke_test", size = "small", **(run | kwargs))
 
     ruff_test(name = "ruff", srcs = srcs, config = ruff_config, **kwargs)
+    ruff_format_test(name = "ruff_format", srcs = srcs, config = ruff_config, **kwargs)
     rumdl_test(name = "rumdl", srcs = docs, config = rumdl_config, **kwargs)
 
     ruff_fix(name = "ruff_fix", srcs = srcs, config = ruff_config, **kwargs)

@@ -4,8 +4,10 @@ This directory illustrates a reusable [Bazel](https://bazel.build) module that
 other Bazel projects can import. It provides lint tests and fix steps as macros in `lint.bzl`:
 
 - `ruff_test` lints Python files with [ruff](https://docs.astral.sh/ruff/)
+- `ruff_format_test` checks that Python files are formatted with `ruff format`
 - `rumdl_test` lints Markdown files with [rumdl](https://github.com/rvben/rumdl)
-- `ruff_fix`, `rumdl_fix` and `lint_fix` (both) fix the same files in place
+- `ruff_fix` (`ruff check --fix` and `ruff format`), `rumdl_fix` and `lint_fix`
+  (all of them) fix the same files in place
 
 The fix steps are run with `bazel run`, which sets `BUILD_WORKSPACE_DIRECTORY`
 so they can write to the source tree. `python.bzl` combines everything into a
