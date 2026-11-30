@@ -10,7 +10,10 @@ other Bazel projects can import. It provides lint tests and fix steps as macros 
 - `ruff_fix` (`ruff check --fix`, then `ruff format`) and `rumdl_fix` fix the
   same files in place, and `fix_suite` runs all fixes in the package in parallel
 
-By convention lint tests are named `lint_*` and fix targets `fix_*`.
+By convention lint tests are named `lint_*` and fix targets `fix_*`. Each macro
+uses the calling package's `.ruff.toml` or `.rumdl.toml` if it has one, and
+otherwise the defaults shipped here in `defaults/` (line length 100; ruff rules
+`E`, `F`, `W`, `I`, `B`, `UP`). Pass `config = "..."` to use another file.
 
 The fix steps are run with `bazel run`, which sets `BUILD_WORKSPACE_DIRECTORY`
 so they can write to the source tree. Running several of them in order or in
@@ -36,8 +39,8 @@ load(
     "rumdl_test",
 )
 
-ruff_test(name = "lint_ruff")   # all **/*.py, config .ruff.toml
-rumdl_test(name = "lint_rumdl") # all **/*.md, config .rumdl.toml
+ruff_test(name = "lint_ruff")   # all **/*.py
+rumdl_test(name = "lint_rumdl") # all **/*.md
 lint_suite(name = "lint")       # bazel test lint: all lint_* tests, in parallel
 
 ruff_fix(name = "fix_ruff")

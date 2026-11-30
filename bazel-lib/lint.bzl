@@ -12,8 +12,10 @@
     fix_suite(name = "fix")                      # bazel run fix:                all fixes, in parallel
 
 By convention, `srcs` defaults to all matching files in the calling package and
-below, and `config` to the config file in that package (.ruff.toml, .rumdl.toml).
-Both can be overridden. Name lint tests `lint_*` and fix targets `fix_*`.
+below. `config` defaults to the package's own config file (.ruff.toml,
+.rumdl.toml) if it has one, else to this module's defaults (defaults/ruff.toml,
+defaults/rumdl.toml). Both can be overridden. Name lint tests `lint_*` and fix
+targets `fix_*`.
 
 The *_test macros create an sh_test that runs the linter on `srcs` and fails on
 any violation, tagged "lint". lint_suite is a test_suite of every test in the
@@ -38,6 +40,8 @@ _LINT_TEST_SH = Label("//:lint_test.sh")
 _FIX_SH = Label("//:fix.sh")
 _RUFF = Label("@local_ruff//:ruff")
 _RUMDL = Label("@local_rumdl//:rumdl")
+_DEFAULT_RUFF_CONFIG = Label("//:defaults/ruff.toml")
+_DEFAULT_RUMDL_CONFIG = Label("//:defaults/rumdl.toml")
 
 # Tags that lint_suite and fix_suite collect targets by.
 LINT_TAG = "lint"
@@ -57,13 +61,27 @@ def _with_tag(kwargs, tag):
 def _python_srcs(srcs):
     return native.glob(["**/*.py"]) if srcs == None else srcs
 
+def _config(config, local_file, default):
+    """The given config, else the calling package's local_file if it exists, else default."""
+    if config != None:
+        return config
+    if native.glob([local_file], allow_empty = True):
+        return local_file
+    return default
+
+def _ruff_config(config):
+    return _config(config, ".ruff.toml", _DEFAULT_RUFF_CONFIG)
+
+def _rumdl_config(config):
+    return _config(config, ".rumdl.toml", _DEFAULT_RUMDL_CONFIG)
+
 def _ruff(srcs, config, args):
     return struct(
         linter = _RUFF,
         check_args = ["check", "--no-cache"] + args,
         fix_args = ["check", "--no-cache", "--fix"] + args,
         srcs = _python_srcs(srcs),
-        config = config,
+        config = _ruff_config(config),
     )
 
 def _ruff_format(srcs, config, args):
@@ -72,7 +90,7 @@ def _ruff_format(srcs, config, args):
         check_args = ["format", "--no-cache", "--check"] + args,
         fix_args = ["format", "--no-cache"] + args,
         srcs = _python_srcs(srcs),
-        config = config,
+        config = _ruff_config(config),
     )
 
 def _rumdl(srcs, config, args):
@@ -81,7 +99,7 @@ def _rumdl(srcs, config, args):
         check_args = ["check", "--no-cache"] + args,
         fix_args = ["check", "--no-cache", "--fix"] + args,
         srcs = native.glob(["**/*.md"]) if srcs == None else srcs,
-        config = config,
+        config = _rumdl_config(config),
     )
 
 def _command_args(cmd, mode_args):
@@ -112,37 +130,40 @@ def _fix_binary(name, cmd, **kwargs):
         **kwargs
     )
 
-def ruff_test(name, srcs = None, config = ".ruff.toml", args = [], **kwargs):
+def ruff_test(name, srcs = None, config = None, args = [], **kwargs):
     """Lints Python files with ruff.
 
     Args:
       name: Name of the test target, by convention lint_*.
       srcs: Python files to lint. Defaults to all **/*.py files in the package.
-      config: ruff config file (ruff.toml, .ruff.toml or pyproject.toml).
+      config: ruff config file. Defaults to the package's .ruff.toml if it exists,
+        else defaults/ruff.toml of this module.
       args: Extra arguments for `ruff check`.
       **kwargs: Passed on to sh_test (e.g. tags, size).
     """
     _lint_test(name = name, cmd = _ruff(srcs, config, args), **kwargs)
 
-def ruff_format_test(name, srcs = None, config = ".ruff.toml", args = [], **kwargs):
+def ruff_format_test(name, srcs = None, config = None, args = [], **kwargs):
     """Checks that Python files are formatted with `ruff format`.
 
     Args:
       name: Name of the test target, by convention lint_*.
       srcs: Python files to check. Defaults to all **/*.py files in the package.
-      config: ruff config file (ruff.toml, .ruff.toml or pyproject.toml).
+      config: ruff config file. Defaults to the package's .ruff.toml if it exists,
+        else defaults/ruff.toml of this module.
       args: Extra arguments for `ruff format --check`.
       **kwargs: Passed on to sh_test (e.g. tags, size).
     """
     _lint_test(name = name, cmd = _ruff_format(srcs, config, args), **kwargs)
 
-def rumdl_test(name, srcs = None, config = ".rumdl.toml", args = [], **kwargs):
+def rumdl_test(name, srcs = None, config = None, args = [], **kwargs):
     """Lints Markdown files with rumdl.
 
     Args:
       name: Name of the test target, by convention lint_*.
       srcs: Markdown files to lint. Defaults to all **/*.md files in the package.
-      config: rumdl config file (.rumdl.toml).
+      config: rumdl config file. Defaults to the package's .rumdl.toml if it exists,
+        else defaults/rumdl.toml of this module.
       args: Extra arguments for `rumdl check`.
       **kwargs: Passed on to sh_test (e.g. tags, size).
     """
@@ -161,7 +182,7 @@ def lint_suite(name, **kwargs):
     """
     native.test_suite(name = name, tags = [LINT_TAG], **kwargs)
 
-def ruff_fix(name, srcs = None, config = ".ruff.toml", args = [], **kwargs):
+def ruff_fix(name, srcs = None, config = None, args = [], **kwargs):
     """Fixes and formats Python files in place (use with bazel run).
 
     Runs `ruff check --fix` (internal step `_<name>_check`), then `ruff format`
@@ -172,7 +193,7 @@ def ruff_fix(name, srcs = None, config = ".ruff.toml", args = [], **kwargs):
     Args:
       name: Name of the target, by convention fix_*.
       srcs: Python files to fix. Defaults to all **/*.py files in the package.
-      config: ruff config file.
+      config: ruff config file. Defaults as for ruff_test.
       args: Extra arguments for `ruff check --fix`.
       **kwargs: Passed on to the generated targets.
     """
@@ -188,13 +209,13 @@ def ruff_fix(name, srcs = None, config = ".ruff.toml", args = [], **kwargs):
         **_with_tag(kwargs, FIX_TAG)
     )
 
-def rumdl_fix(name, srcs = None, config = ".rumdl.toml", args = [], **kwargs):
+def rumdl_fix(name, srcs = None, config = None, args = [], **kwargs):
     """Fixes Markdown files in place with `rumdl check --fix` (use with bazel run).
 
     Args:
       name: Name of the target, by convention fix_*.
       srcs: Markdown files to fix. Defaults to all **/*.md files in the package.
-      config: rumdl config file.
+      config: rumdl config file. Defaults as for rumdl_test.
       args: Extra arguments for `rumdl check --fix`.
       **kwargs: Passed on to sh_binary.
     """

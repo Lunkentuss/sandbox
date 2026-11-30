@@ -9,8 +9,8 @@ assumes this layout in the calling package:
     main.py        entry point (the `main` argument)
     **/*.py        the program's sources, linted with ruff
     **/*.md        documentation, linted with rumdl
-    .ruff.toml     ruff config
-    .rumdl.toml    rumdl config
+    .ruff.toml     ruff config (optional: defaults to bazel-lib's defaults/ruff.toml)
+    .rumdl.toml    rumdl config (optional: defaults to bazel-lib's defaults/rumdl.toml)
 
 and creates:
 
@@ -40,8 +40,8 @@ def python_project(
         main = "main.py",
         srcs = None,
         docs = None,
-        ruff_config = ".ruff.toml",
-        rumdl_config = ".rumdl.toml",
+        ruff_config = None,
+        rumdl_config = None,
         **kwargs):
     """Creates run, smoke test, lint and fix targets for a Python project.
 
@@ -50,8 +50,10 @@ def python_project(
       main: Entry point, run as `python3 <main>` from the package root.
       srcs: Python sources. Defaults to all **/*.py files in the package.
       docs: Markdown files. Defaults to all **/*.md files in the package.
-      ruff_config: ruff config file.
-      rumdl_config: rumdl config file.
+      ruff_config: ruff config file. Defaults to the package's .ruff.toml if it
+        exists, else bazel-lib's defaults/ruff.toml.
+      rumdl_config: rumdl config file. Defaults to the package's .rumdl.toml if it
+        exists, else bazel-lib's defaults/rumdl.toml.
       **kwargs: Passed on to every generated target (e.g. tags, visibility).
     """
     if srcs == None:

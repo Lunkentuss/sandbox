@@ -1,6 +1,7 @@
 load("@sandbox_bazel_lib//:python.bzl", "python_project")
 
-# Assumes the standard layout: main.py, **/*.py, **/*.md, .ruff.toml, .rumdl.toml.
+# Assumes the standard layout: main.py, **/*.py, **/*.md. Without a .ruff.toml or
+# .rumdl.toml here, the linters use bazel-lib's default configs.
 # Creates :hello (bazel run hello), :smoke_test, the lint_* tests with the suite
 # :lint (bazel test lint) and the fix_* targets with :fix (bazel run fix).
 python_project(

@@ -3,8 +3,7 @@
 This directory illustrates a [Bazel](https://bazel.build) project that imports
 build steps from another module, `../bazel-lib`, and uses them on its own files.
 `BUILD.bazel` contains a single `python_project` call, which assumes a standard
-layout (`main.py`, `**/*.py`, `**/*.md`, `.ruff.toml`, `.rumdl.toml`) and
-creates these targets:
+layout (`main.py`, `**/*.py`, `**/*.md`) and creates these targets:
 
 | Target                | Command                       | What it does                          |
 | --------------------- | ----------------------------- | ------------------------------------- |
@@ -17,6 +16,9 @@ creates these targets:
 | `//:fix_ruff`         | `bazel run fix_ruff`          | Fixes and formats Python in place     |
 | `//:fix_rumdl`        | `bazel run fix_rumdl`         | Fixes Markdown in place               |
 | `//:fix`              | `bazel run fix`               | Runs all `fix_*` targets, in parallel |
+
+This project has no `.ruff.toml` or `.rumdl.toml`, so the linters use the default
+configs shipped with `bazel-lib`. Adding either file here overrides the default.
 
 `bazel test //...` runs all tests, including the smoke test. The fix steps write
 to the source files, so they are `bazel run` targets rather than tests.

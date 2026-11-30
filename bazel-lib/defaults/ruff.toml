@@ -1,0 +1,6 @@
+# Default ruff configuration of sandbox_bazel_lib, used when the calling package
+# has no .ruff.toml and none is passed. https://docs.astral.sh/ruff/configuration/
+line-length = 100
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP"]
