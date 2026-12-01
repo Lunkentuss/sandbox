@@ -1,0 +1,10 @@
+load("@buck2_lib//:python.bzl", "python_project")
+
+# Assumes the standard layout: main.py, **/*.py, **/*.md. Without a .ruff.toml or
+# .rumdl.toml here, the linters use buck2-lib's default configs.
+# Creates :hello (buck2 run :hello), :smoke_test, the lint_* tests with :lint
+# (buck2 test :lint) and the fix_* targets with :fix (buck2 run :fix).
+python_project(
+    name = "hello",
+    main = "main.py",
+)

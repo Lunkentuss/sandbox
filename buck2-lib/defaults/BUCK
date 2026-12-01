@@ -1,0 +1,12 @@
+# Default configs used by lint.bzl when the calling package has none of its own.
+export_file(
+    name = "ruff",
+    src = "ruff.toml",
+    visibility = ["PUBLIC"],
+)
+
+export_file(
+    name = "rumdl",
+    src = "rumdl.toml",
+    visibility = ["PUBLIC"],
+)

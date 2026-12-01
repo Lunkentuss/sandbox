@@ -1,0 +1,7 @@
+# Buck2 outputs
+/buck-out/
+
+# Ruff / Python caches
+.ruff_cache/
+__pycache__/
+*.py[cod]

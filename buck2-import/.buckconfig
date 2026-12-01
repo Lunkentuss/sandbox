@@ -1,0 +1,39 @@
+[cells]
+root = .
+prelude = prelude
+none = none
+# buck2-lib, the sibling directory. Buck2 only accepts cells inside the project, so
+# third_party/buck2_lib is a symlink to ../buck2-lib, created by `make` and by the
+# flake's shellHook (an absolute symlink: buck2 rejects relative ones that leave the
+# project).
+buck2_lib = third_party/buck2_lib
+
+# From another repository: add the sandbox repo as a git submodule (or a checkout) at
+# third_party/sandbox, pinned to a commit, and point the cell at its subdirectory:
+#
+#   git submodule add https://github.com/Lunkentuss/sandbox third_party/sandbox
+#   buck2_lib = third_party/sandbox/buck2-lib
+#
+# (Buck2's git external cells fetch a whole repository as the cell, so they cannot
+# use a subdirectory like buck2-lib.)
+
+# The bundled prelude refers to these cells; map them to the prelude or to nothing.
+[cell_aliases]
+config = prelude
+ovr_config = prelude
+toolchains = none
+fbcode = none
+fbsource = none
+fbcode_macros = none
+buck = none
+
+# Uses the prelude bundled with the buck2 binary, so nothing needs vendoring.
+[external_cells]
+prelude = bundled
+
+[parser]
+target_platform_detector_spec = target:root//...->prelude//platforms:default \
+  target:buck2_lib//...->prelude//platforms:default
+
+[build]
+execution_platforms = prelude//platforms:default

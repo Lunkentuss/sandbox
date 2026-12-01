@@ -1,0 +1,26 @@
+# buck2-lib as its own project (for its self-test). When imported by another
+# project, it is the cell `buck2_lib` there and that project's config applies.
+[cells]
+root = .
+prelude = prelude
+none = none
+
+# The bundled prelude refers to these cells; map them to the prelude or to nothing.
+[cell_aliases]
+config = prelude
+ovr_config = prelude
+toolchains = none
+fbcode = none
+fbsource = none
+fbcode_macros = none
+buck = none
+
+# Uses the prelude bundled with the buck2 binary, so nothing needs vendoring.
+[external_cells]
+prelude = bundled
+
+[parser]
+target_platform_detector_spec = target:root//...->prelude//platforms:default
+
+[build]
+execution_platforms = prelude//platforms:default

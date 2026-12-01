@@ -1,0 +1,17 @@
+load("//:lint.bzl", "fix_suite", "lint_suite", "rumdl_fix", "rumdl_test")
+
+# Lint (buck2 test :lint) and fix (buck2 run :fix) this cell's own Markdown with
+# its own rules. There is no .rumdl.toml here, so they use defaults/rumdl.toml.
+rumdl_test(name = "lint_rumdl")
+
+lint_suite(
+    name = "lint",
+    tests = [":lint_rumdl"],
+)
+
+rumdl_fix(name = "fix_rumdl")
+
+fix_suite(
+    name = "fix",
+    fixes = [":fix_rumdl"],
+)
