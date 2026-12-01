@@ -1,0 +1,16 @@
+[GLOBAL]
+pants_version = "2.33.2"
+
+# Lint and fix rules and the python_project macro from ../pants-lib (a Pants plugin).
+# Pants loads plugins from Python source directories, which may lie outside the build
+# root. From another repository, check out https://github.com/Lunkentuss/sandbox (or add
+# it as a git submodule) and point pythonpath at its pants-lib/pants-plugins directory.
+pythonpath = ["%(buildroot)s/../pants-lib/pants-plugins"]
+backend_packages = [
+  "pants.backend.shell",
+  "sandbox_lint",
+]
+
+[system-binaries]
+# Find ruff, rumdl and python3 on the local PATH.
+system_binary_paths = ["<PATH>"]

@@ -1,0 +1,13 @@
+[GLOBAL]
+pants_version = "2.33.2"
+# The sandbox_lint plugin lives in this repository (consumers point at it, see
+# ../pants-import/pants.toml).
+pythonpath = ["%(buildroot)s/pants-plugins"]
+backend_packages = [
+  "pants.backend.shell",
+  "sandbox_lint",
+]
+
+[system-binaries]
+# Find ruff, rumdl and python3 on the local PATH, like the Bazel version.
+system_binary_paths = ["<PATH>"]

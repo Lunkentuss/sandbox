@@ -1,0 +1,4 @@
+# Default rumdl configuration of pants-lib, used when the consuming project
+# has no .rumdl.toml in its build root. https://github.com/rvben/rumdl
+[global]
+line-length = 100

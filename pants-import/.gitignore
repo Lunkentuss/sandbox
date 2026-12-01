@@ -1,0 +1,10 @@
+# Pants outputs and local state
+/dist/
+/.pants.d/
+/.pids/
+/.pants.workdir.file_lock*
+
+# Ruff / Python caches
+.ruff_cache/
+__pycache__/
+*.py[cod]
