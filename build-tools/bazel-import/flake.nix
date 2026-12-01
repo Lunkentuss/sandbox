@@ -1,13 +1,13 @@
 {
-  description = "please-import: Please project linted with build definitions from please-lib";
+  description = "bazel-import: Bazel project linted with macros from bazel-lib";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
-    # The dev shell of ../please-lib, which provides plz, python3, ruff and rumdl.
-    # From another repository use "github:Lunkentuss/sandbox?dir=please-lib".
-    please-lib = {
-      url = "path:../please-lib";
+    # The dev shell of ../bazel-lib, which provides bazel, ruff and rumdl.
+    # From another repository use "github:Lunkentuss/sandbox?dir=build-tools/bazel-lib".
+    bazel-lib = {
+      url = "path:../bazel-lib";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -16,7 +16,7 @@
     {
       self,
       nixpkgs,
-      please-lib,
+      bazel-lib,
     }:
     let
       systems = [
@@ -30,7 +30,7 @@
     {
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
-          inputsFrom = [ please-lib.devShells.${pkgs.stdenv.hostPlatform.system}.default ];
+          inputsFrom = [ bazel-lib.devShells.${pkgs.stdenv.hostPlatform.system}.default ];
         };
       });
     };

@@ -5,7 +5,7 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
     # The dev shell of ../buck2-lib, which provides buck2, python3, ruff and rumdl.
-    # From another repository use "github:Lunkentuss/sandbox?dir=buck2-lib".
+    # From another repository use "github:Lunkentuss/sandbox?dir=build-tools/buck2-lib".
     buck2-lib = {
       url = "path:../buck2-lib";
       inputs.nixpkgs.follows = "nixpkgs";

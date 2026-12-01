@@ -5,7 +5,7 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
     # The dev shell of ../pants-lib, which provides pants, python3, ruff and rumdl.
-    # From another repository use "github:Lunkentuss/sandbox?dir=pants-lib".
+    # From another repository use "github:Lunkentuss/sandbox?dir=build-tools/pants-lib".
     pants-lib = {
       url = "path:../pants-lib";
       inputs.nixpkgs.follows = "nixpkgs";

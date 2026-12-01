@@ -27,7 +27,8 @@ to the source files, so they are `buck2 run` targets rather than tests.
 inside the project, so `third_party/buck2_lib` is a symlink to `../buck2-lib`,
 created by `make` and by `nix develop` (it is not committed). A project in another
 repository would add the sandbox repository as a git submodule instead and point
-the cell at its `buck2-lib` subdirectory, see the comment in `.buckconfig`. The
+the cell at its `build-tools/buck2-lib` subdirectory, see the comment in
+`.buckconfig`. The
 dev shell comes from the `buck2-lib` flake.
 
 The following commands can be used to illustrate its usage. Make sure you have

@@ -16,5 +16,5 @@ local_path_override(
 # archive_override(
 #     module_name = "sandbox_bazel_lib",
 #     urls = ["https://github.com/Lunkentuss/sandbox/archive/<commit>.tar.gz"],
-#     strip_prefix = "sandbox-<commit>/bazel-lib",
+#     strip_prefix = "sandbox-<commit>/build-tools/bazel-lib",
 # )

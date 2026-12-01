@@ -13,7 +13,7 @@ subrepo(
 #     name = "please_lib",
 #     repo = "Lunkentuss/sandbox",
 #     revision = "<commit>",
-#     strip_prefix = "sandbox-<commit>/please-lib",
+#     strip_prefix = "sandbox-<commit>/build-tools/please-lib",
 #     hashes = ["<sha256 of the archive>"],
 # )
 

@@ -12,10 +12,10 @@ buck2_lib = third_party/buck2_lib
 # third_party/sandbox, pinned to a commit, and point the cell at its subdirectory:
 #
 #   git submodule add https://github.com/Lunkentuss/sandbox third_party/sandbox
-#   buck2_lib = third_party/sandbox/buck2-lib
+#   buck2_lib = third_party/sandbox/build-tools/buck2-lib
 #
 # (Buck2's git external cells fetch a whole repository as the cell, so they cannot
-# use a subdirectory like buck2-lib.)
+# use a subdirectory like build-tools/buck2-lib.)
 
 # The bundled prelude refers to these cells; map them to the prelude or to nothing.
 [cell_aliases]
