@@ -1,0 +1,234 @@
+"""Lint test and fix build definitions for use from other Please repos.
+
+    subinclude("///please_lib//build_defs:lint")
+
+    ruff_test(name = "lint_ruff")                # lint all *.py files
+    ruff_format_test(name = "lint_ruff_format")  # check their formatting
+    rumdl_test(name = "lint_rumdl")              # lint all *.md files
+                                                 # plz test --include lint: all lint tests
+
+    ruff_fix(name = "fix_ruff")                  # plz run //:fix_ruff:  fix and format Python
+    rumdl_fix(name = "fix_rumdl")                # plz run //:fix_rumdl: fix Markdown
+    fix_suite(name = "fix")                      # plz run //:fix:       all fixes, in parallel
+
+By convention, `srcs` defaults to all matching files in the calling package and
+below. `config` defaults to the package's own config file (.ruff.toml,
+.rumdl.toml) if it has one, else to this repo's defaults (defaults/ruff.toml,
+defaults/rumdl.toml). Both can be overridden. Name lint tests `lint_*` and fix
+targets `fix_*`.
+
+The *_test macros create a gentest that runs the linter on `srcs` and fails on
+any violation, labelled "lint", so `plz test --include lint` runs all of them;
+Please runs tests in parallel.
+
+The *_fix macros create runnable targets for `plz run`, which always runs from
+the repo root, so the same linter, files and config run in fix mode on the real
+files. They are labelled "fix", and fix_suite runs every target in the package
+labelled "fix" in parallel with `plz run parallel`. ruff_fix runs
+`ruff check --fix`, then `ruff format`, one after the other (they rewrite the
+same files).
+
+The linters are the ones installed locally, found on PATH. Tests get PATH via
+pass_env, which also makes PATH part of the test's hash: with Nix every linter
+version lives at a different store path, so another version reruns the tests.
+"""
+
+LINT_LABEL = "lint"
+FIX_LABEL = "fix"
+
+# Labels inside please-lib. canonicalise() with subinclude_context only works at
+# the top level of a subincluded file; it resolves the labels relative to this
+# repo, so they point into please-lib from whichever repo subincludes this file.
+_DEFAULT_RUFF_CONFIG = canonicalise("//defaults:ruff", subinclude_context = True)
+_DEFAULT_RUMDL_CONFIG = canonicalise("//defaults:rumdl", subinclude_context = True)
+
+def _files(pattern:str):
+    """Files matching the pattern, in the calling package and below."""
+    files = {}
+    for f in glob([pattern, "**/" + pattern], allow_empty = True):
+        files[f] = None
+    return sorted(files.keys())
+
+def _config(config, local_file:str, default:str):
+    """The given config, else the calling package's local_file if it exists, else default."""
+    if config:
+        return config
+    if glob([local_file], hidden = True, allow_empty = True):
+        return local_file
+    return default
+
+def _quote(s:str):
+    return "'" + s.replace("'", "'\\''") + "'"
+
+def _path(f:str, location:str):
+    """Shell word for a file or label: repo-relative path, via $(location) for labels."""
+    if looks_like_build_label(f):
+        return "$(%s %s)" % (location, f)
+    return _quote(join_path(package_name(), f))
+
+# A linter invocation: `<tool> <check or fix args...> --config <config> <srcs...>`.
+# Shared by the test (check_args) and the fix target (fix_args), so both see the
+# same files and config.
+
+def _ruff(srcs, config, args:list):
+    return {
+        "tool": "ruff",
+        "check_args": ["check", "--no-cache"] + args,
+        "fix_args": ["check", "--no-cache", "--fix"] + args,
+        "srcs": _files("*.py") if srcs == None else srcs,
+        "config": _config(config, ".ruff.toml", _DEFAULT_RUFF_CONFIG),
+    }
+
+def _ruff_format(srcs, config, args:list):
+    return {
+        "tool": "ruff",
+        "check_args": ["format", "--no-cache", "--check"] + args,
+        "fix_args": ["format", "--no-cache"] + args,
+        "srcs": _files("*.py") if srcs == None else srcs,
+        "config": _config(config, ".ruff.toml", _DEFAULT_RUFF_CONFIG),
+    }
+
+def _rumdl(srcs, config, args:list):
+    return {
+        "tool": "rumdl",
+        "check_args": ["check", "--no-cache"] + args,
+        "fix_args": ["check", "--no-cache", "--fix"] + args,
+        "srcs": _files("*.md") if srcs == None else srcs,
+        "config": _config(config, ".rumdl.toml", _DEFAULT_RUMDL_CONFIG),
+    }
+
+def _command(cmd:dict, mode_args:list, location:str):
+    return " ".join(
+        [cmd["tool"]] + mode_args +
+        ["--config", _path(cmd["config"], location)] +
+        [_path(s, location) for s in cmd["srcs"]],
+    )
+
+def _lint_test(name:str, cmd:dict, labels:list, visibility):
+    gentest(
+        name = name,
+        test_cmd = cmd["tool"] + " --version && " + _command(cmd, cmd["check_args"], "location"),
+        data = [cmd["config"]] + cmd["srcs"],
+        no_test_output = True,
+        # The local linter is found on PATH. PATH is part of the test's hash, so a
+        # different linter (e.g. another Nix store path) reruns the test.
+        pass_env = ["PATH"],
+        labels = labels + [LINT_LABEL],
+        visibility = visibility,
+    )
+
+def runnable_script(name:str, lines:list, data:list = [], labels:list = [], visibility:list = None):
+    """A target for `plz run` whose output is a shell script with the given lines.
+
+    The script is written with the shell builtin printf, so building it needs no
+    tools. `plz run` executes it from the repo root with the user's environment.
+    """
+    genrule(
+        name = name,
+        outs = [name + ".sh"],
+        cmd = "printf '%s\\n' " + " ".join([_quote(l) for l in ["#!/bin/sh"] + lines]) + " > $OUT",
+        data = data,
+        binary = True,
+        labels = labels,
+        visibility = visibility,
+    )
+
+def _fix_binary(name:str, cmds:list, labels:list, visibility):
+    """Runs the commands in fix mode one after the other; fails if any of them fails."""
+    data = {}
+    for cmd in cmds:
+        for d in [cmd["config"]] + cmd["srcs"]:
+            data[d] = None
+    runnable_script(
+        name = name,
+        lines = ["status=0"] +
+                [_command(cmd, cmd["fix_args"], "out_location") + " || status=1" for cmd in cmds] +
+                ['exit "$status"'],
+        data = sorted(data.keys()),
+        labels = labels + [FIX_LABEL],
+        visibility = visibility,
+    )
+
+def ruff_test(name:str, srcs:list = None, config:str = None, args:list = [], labels:list = [],
+              visibility:list = None):
+    """Lints Python files with ruff.
+
+    Args:
+      name: Name of the test target, by convention lint_*.
+      srcs: Python files to lint. Defaults to all *.py files in the package.
+      config: ruff config file. Defaults to the package's .ruff.toml if it exists,
+        else defaults/ruff.toml of this repo.
+      args: Extra arguments for `ruff check`.
+      labels: Extra labels for the test (it always gets "lint").
+      visibility: Visibility of the test.
+    """
+    _lint_test(name, _ruff(srcs, config, args), labels, visibility)
+
+def ruff_format_test(name:str, srcs:list = None, config:str = None, args:list = [],
+                     labels:list = [], visibility:list = None):
+    """Checks that Python files are formatted with `ruff format`.
+
+    Args: as for ruff_test; args are extra arguments for `ruff format --check`.
+    """
+    _lint_test(name, _ruff_format(srcs, config, args), labels, visibility)
+
+def rumdl_test(name:str, srcs:list = None, config:str = None, args:list = [], labels:list = [],
+               visibility:list = None):
+    """Lints Markdown files with rumdl.
+
+    Args:
+      name: Name of the test target, by convention lint_*.
+      srcs: Markdown files to lint. Defaults to all *.md files in the package.
+      config: rumdl config file. Defaults to the package's .rumdl.toml if it
+        exists, else defaults/rumdl.toml of this repo.
+      args: Extra arguments for `rumdl check`.
+      labels: Extra labels for the test (it always gets "lint").
+      visibility: Visibility of the test.
+    """
+    _lint_test(name, _rumdl(srcs, config, args), labels, visibility)
+
+def ruff_fix(name:str, srcs:list = None, config:str = None, args:list = [], labels:list = [],
+             visibility:list = None):
+    """Fixes and formats Python files in place (use with plz run).
+
+    Runs `ruff check --fix`, then `ruff format`, which together fix what
+    ruff_test and ruff_format_test report (where ruff can fix it). They run one
+    after the other, since both rewrite the same files.
+
+    Args: as for ruff_test; args are extra arguments for `ruff check --fix`.
+    """
+    _fix_binary(name, [_ruff(srcs, config, args), _ruff_format(srcs, config, [])], labels,
+                visibility)
+
+def rumdl_fix(name:str, srcs:list = None, config:str = None, args:list = [], labels:list = [],
+              visibility:list = None):
+    """Fixes Markdown files in place with `rumdl check --fix` (use with plz run).
+
+    Args: as for rumdl_test; args are extra arguments for `rumdl check --fix`.
+    """
+    _fix_binary(name, [_rumdl(srcs, config, args)], labels, visibility)
+
+def fix_suite(name:str, labels:list = [], visibility:list = None):
+    """Runs all fix targets in the package in parallel (use with plz run).
+
+    Runs `plz run parallel` on every target in the package labelled "fix" (from
+    ruff_fix and rumdl_fix), printing each one's output as a block. Needs plz on
+    PATH. Only combine fixes that rewrite different files (e.g. Python and
+    Markdown); fixes for the same files belong in one target, like ruff_fix.
+
+    Args:
+      name: Name of the target, by convention "fix".
+      labels: Labels for the target.
+      visibility: Visibility of the target.
+    """
+    runnable_script(
+        name = name,
+        lines = [
+            "exec plz run parallel --output group_immediate --include %s //%s:all" % (
+                FIX_LABEL,
+                package_name(),
+            ),
+        ],
+        labels = labels,
+        visibility = visibility,
+    )

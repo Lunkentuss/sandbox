@@ -1,0 +1,9 @@
+# Please output
+/plz-out/
+# Local Please config overrides
+.plzconfig.local
+
+# Ruff / Python caches
+.ruff_cache/
+__pycache__/
+*.py[cod]

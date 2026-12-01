@@ -1,0 +1,14 @@
+; Please configuration: https://please.build/config.html
+[please]
+; plz comes from the flake, pinned to this version; never download another one.
+version = 17.35.1
+selfupdate = false
+
+; plz lint / plz fix as shorthands for the lint tests and the fix target.
+[alias "lint"]
+cmd = test --include lint
+desc = Runs all lint tests
+
+[alias "fix"]
+cmd = run //:fix
+desc = Fixes all files in place

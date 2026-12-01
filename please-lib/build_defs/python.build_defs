@@ -1,0 +1,93 @@
+"""A Python project as a single macro: run, smoke test, lint and fix.
+
+    subinclude("///please_lib//build_defs:python")
+
+    python_project(name = "hello", main = "main.py")
+
+assumes this layout in the calling package:
+
+    main.py        entry point (the `main` argument)
+    **/*.py        the program's sources, linted with ruff
+    **/*.md        documentation, linted with rumdl
+    .ruff.toml     ruff config (optional: defaults to please-lib's defaults/ruff.toml)
+    .rumdl.toml    rumdl config (optional: defaults to please-lib's defaults/rumdl.toml)
+
+and creates:
+
+    :hello             plz run //:hello            runs main.py with the local python3
+    :smoke_test        plz test //:smoke_test      runs main.py as a test; fails on a non-zero exit
+    :lint_ruff         plz test //:lint_ruff       ruff on all Python files
+    :lint_ruff_format  plz test //:lint_ruff_format ruff format --check on all Python files
+    :lint_rumdl        plz test //:lint_rumdl      rumdl on all Markdown files
+                       plz test --include lint     all lint_* tests, in parallel
+    :fix_ruff          plz run //:fix_ruff         ruff --fix, then ruff format, in place
+    :fix_rumdl         plz run //:fix_rumdl        rumdl --fix on all Markdown files, in place
+    :fix               plz run //:fix              all fix_* targets, in parallel
+
+Only the program is named after `name`. The others have fixed names, so there is
+one python_project per package. `plz test` runs all tests, including the smoke
+test.
+"""
+
+# The lint and fix macros, resolved relative to please-lib (see lint.build_defs).
+subinclude(canonicalise("//build_defs:lint", subinclude_context = True))
+
+def python_project(
+        name:str,
+        main:str = "main.py",
+        srcs:list = None,
+        docs:list = None,
+        ruff_config:str = None,
+        rumdl_config:str = None,
+        labels:list = [],
+        visibility:list = None):
+    """Creates run, smoke test, lint and fix targets for a Python project.
+
+    Args:
+      name: Name of the program target (for `plz run`).
+      main: Entry point, run as `python3 <main>`.
+      srcs: Python sources. Defaults to all *.py files in the package.
+      docs: Markdown files. Defaults to all *.md files in the package.
+      ruff_config: ruff config file. Defaults to the package's .ruff.toml if it
+        exists, else please-lib's defaults/ruff.toml.
+      rumdl_config: rumdl config file. Defaults to the package's .rumdl.toml if it
+        exists, else please-lib's defaults/rumdl.toml.
+      labels: Extra labels for every generated target.
+      visibility: Visibility of every generated target.
+    """
+    if srcs == None:
+        srcs = glob(["*.py", "**/*.py"], allow_empty = True)
+    if main not in srcs:
+        srcs = srcs + [main]
+    main_path = join_path(package_name(), main)
+
+    # `plz run` runs from the repo root, with the source files in place.
+    runnable_script(
+        name = name,
+        lines = ['exec python3 -B "%s" "$@"' % main_path],
+        data = srcs,
+        labels = labels,
+        visibility = visibility,
+    )
+    gentest(
+        name = "smoke_test",
+        test_cmd = 'python3 -B "%s"' % main_path,
+        data = srcs,
+        no_test_output = True,
+        pass_env = ["PATH"],  # local python3; PATH is part of the hash
+        labels = labels,
+        visibility = visibility,
+    )
+
+    ruff_test(name = "lint_ruff", srcs = srcs, config = ruff_config,
+              labels = labels, visibility = visibility)
+    ruff_format_test(name = "lint_ruff_format", srcs = srcs, config = ruff_config,
+                     labels = labels, visibility = visibility)
+    rumdl_test(name = "lint_rumdl", srcs = docs, config = rumdl_config,
+               labels = labels, visibility = visibility)
+
+    ruff_fix(name = "fix_ruff", srcs = srcs, config = ruff_config,
+             labels = labels, visibility = visibility)
+    rumdl_fix(name = "fix_rumdl", srcs = docs, config = rumdl_config,
+              labels = labels, visibility = visibility)
+    fix_suite(name = "fix", labels = labels, visibility = visibility)
